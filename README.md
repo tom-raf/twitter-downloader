@@ -28,7 +28,7 @@ If a tweet has several videos, the page lists them and you choose.
 
 ## Privacy
 
-The page has no tracking and stores no history. FxTwitter sees which tweet you look up, and X's video server sees the download.
+The page has no tracking and stores no history. FxTwitter sees which tweet you look up, and X's video server sees the download. The fonts load from Google Fonts.
 
 ## Run locally
 

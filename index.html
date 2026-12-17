@@ -4,40 +4,91 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#14532d">
+<meta name="theme-color" content="#f7f1e8">
 <title>Tweet Video Saver</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@700&display=swap">
 <style>
-  :root { color-scheme: light dark; --accent: light-dark(#166534, #4ade80); --on-accent: light-dark(#fff, #052e16); --line: light-dark(#c9d1cb, #3b453e); }
+  /* Values from tomrafDesignSystem. It is light-only on purpose. */
+  :root {
+    color-scheme: light;
+    --cream: oklch(96% 0.014 80); --paper: oklch(90% 0.018 78); --line: oklch(80% 0.02 75);
+    --ink: oklch(24% 0.045 255); --ink-soft: oklch(46% 0.03 255);
+    --blue: oklch(48% 0.12 250); --copper: oklch(56% 0.13 48);
+    --red: oklch(50% 0.16 25); --green: oklch(50% 0.1 150);
+    --panel-wash: oklch(97.5% 0.008 80 / 0.6);
+  }
   * { box-sizing: border-box; }
-  body { margin: 0 auto; max-width: 34rem; padding: 2rem 1rem; font: 1rem/1.5 system-ui, sans-serif; background: light-dark(#f7f9f7, #111612); color: light-dark(#17201a, #e7ede8); }
-  h1 { font-size: 1.5rem; margin: 0 0 1.25rem; }
-  label { display: block; margin-bottom: .4rem; }
-  input, button { font: inherit; min-height: 3rem; border-radius: .6rem; padding: .6rem 1rem; width: 100%; }
-  input { border: 1px solid var(--line); background: light-dark(#fff, #1a211c); color: inherit; }
-  button { border: 1px solid var(--accent); background: none; color: var(--accent); font-weight: 600; cursor: pointer; }
-  form button { background: var(--accent); color: var(--on-accent); margin-top: .75rem; }
-  button:disabled { opacity: .5; cursor: default; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  #status { min-height: 1.5rem; margin: 1rem 0; overflow-wrap: anywhere; }
-  video { width: 100%; max-height: 60vh; border-radius: .6rem; background: #000; }
-  .sizes { display: flex; gap: .5rem; margin: .5rem 0 1.5rem; }
+  body {
+    margin: 0; min-height: 100vh; padding: 28px 16px;
+    font: 12px/1.55 "IBM Plex Mono", ui-monospace, monospace; color: var(--ink);
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 27px, var(--paper) 27px, var(--paper) 28px),
+      repeating-linear-gradient(90deg, transparent, transparent 27px, var(--paper) 27px, var(--paper) 28px),
+      var(--cream);
+  }
+  main { max-width: 640px; margin: 0 auto; }
+  header { border-bottom: 2px solid var(--ink); padding-bottom: 14px; margin-bottom: 20px; }
+  h1 { font: 700 34px/1 "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif; letter-spacing: 2px; margin: 0; }
+  @media (max-width: 420px) { h1 { font-size: 28px; } }
+  h1 span { color: var(--copper); }
+  header p { font-size: 11px; letter-spacing: 2.5px; color: var(--ink-soft); margin: 6px 0 0; }
+  .panel { border: 1.5px solid var(--ink); background: var(--panel-wash); padding: 18px 20px; margin-bottom: 20px; }
+  h2 { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; margin: 0 0 12px; }
+  label { display: block; font-size: 11px; font-weight: 600; letter-spacing: 1px; color: var(--ink-soft); margin-bottom: 4px; }
+  input, button { font: inherit; width: 100%; min-height: 46px; border: 1.5px solid var(--ink); border-radius: 0; }
+  input { font-size: 16px; padding: 8px 10px; background: var(--cream); color: inherit; }
+  input::placeholder { color: var(--ink-soft); opacity: 1; }
+  input:focus { outline: none; border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+  button { font-weight: 600; letter-spacing: 1px; padding: 11px 12px; background: var(--ink); color: var(--cream); cursor: pointer; }
+  button.alt { background: var(--cream); color: var(--ink); }
+  @media (hover: hover) { button:hover:enabled { background: var(--blue); border-color: var(--blue); color: var(--cream); } }
+  button:active:enabled { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  form button { margin-top: 10px; }
+  #status { display: flex; gap: 8px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  #status::before { content: ""; flex: none; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; background: var(--dot, var(--ink-soft)); }
+  #status.busy { --dot: var(--blue); }
+  #status.busy::before { animation: blink 2.4s infinite; }
+  #status.ok { --dot: var(--green); }
+  #status.error { --dot: var(--red); }
+  @keyframes blink { 0%, 60% { opacity: 1 } 61%, 100% { opacity: .15 } }
+  @media (prefers-reduced-motion: reduce) { #status.busy::before { animation: none; } }
+  progress { display: block; appearance: none; width: 100%; height: 8px; margin-top: 10px; border: 0; background: var(--paper); }
+  progress[hidden] { display: none; }
+  progress::-webkit-progress-bar { background: var(--paper); }
+  progress::-webkit-progress-value { background: var(--blue); }
+  progress::-moz-progress-bar { background: var(--blue); }
+  video { display: block; width: 100%; max-height: 60vh; border: 1.5px solid var(--ink); background: var(--ink); }
+  .sizes { display: flex; gap: 10px; margin-top: 12px; }
 </style>
 </head>
 <body>
-<h1>Tweet Video Saver</h1>
-<form id="form">
-  <label for="link">Twitter / X link</label>
-  <input id="link" inputmode="url" autocomplete="off" placeholder="https://x.com/user/status/123…" required>
-  <button>Download video</button>
-</form>
-<p id="status" role="status"></p>
+<main>
+<header>
+  <h1>TWEET VIDEO <span>SAVER</span></h1>
+  <p>TWITTER / X → MP4</p>
+</header>
+<section class="panel">
+  <h2>FIG.1 — SOURCE</h2>
+  <form id="form">
+    <label for="link">TWEET LINK</label>
+    <input id="link" inputmode="url" autocomplete="off" placeholder="https://x.com/…/status/…" required>
+    <button>▶ DOWNLOAD VIDEO</button>
+  </form>
+  <p id="status" role="status">no video yet — paste a link above</p>
+  <progress id="progress" max="1" value="0" aria-label="Download progress" hidden></progress>
+</section>
 <div id="results"></div>
+</main>
 
 <script>
 const $ = id => document.getElementById(id);
-const say = text => { $('status').textContent = text; };
+const say = (text, tone = '') => { $('status').textContent = text; $('status').className = tone; };
 
 const tweetId = text => text.match(/(?:twitter|x)\.com\/\S+?\/status(?:es)?\/(\d+)/i)?.[1];
 console.assert(tweetId('look https://x.com/a_b/status/123?s=20') === '123');
@@ -62,10 +113,10 @@ async function findVideos(id) {
   const res = await fetch(`https://api.fxtwitter.com/status/${id}`);
   const tweet = (await res.json().catch(() => ({}))).tweet;
   if (!tweet) throw new Error(res.status === 404 || res.status === 401
-    ? 'Tweet not found. It may be deleted or from a private account.'
-    : `Lookup service failed (${res.status}). Try again later.`);
+    ? 'tweet not found — deleted, or from a private account'
+    : `lookup service failed (${res.status}) — try again later`);
   const videos = [tweet, tweet.quote].flatMap(t => t?.media?.videos ?? []).map(mp4s).filter(v => v.length);
-  if (!videos.length) throw new Error('That tweet has no video.');
+  if (!videos.length) throw new Error('no video in that tweet');
   return { name: `${tweet.author.screen_name}-${id}`, videos };
 }
 
@@ -73,9 +124,11 @@ async function findVideos(id) {
 async function save(url, name) {
   const buttons = document.querySelectorAll('button');
   buttons.forEach(b => b.disabled = true);
+  $('progress').removeAttribute('value');
+  $('progress').hidden = false;
   try {
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`Video server returned ${res.status}.`);
+    if (!res.ok) throw new Error(`video server returned ${res.status}`);
     const total = +res.headers.get('content-length');
     const chunks = [];
     let got = 0;
@@ -84,44 +137,49 @@ async function save(url, name) {
       if (done) break;
       chunks.push(value);
       got += value.length;
-      say(`Downloading… ${total ? Math.floor(got / total * 100) + '%' : (got / 1e6).toFixed(1) + ' MB'}`);
+      if (total) $('progress').value = got / total;
+      say(`downloading — ${total ? Math.floor(got / total * 100) + '%' : (got / 1e6).toFixed(1) + ' MB'}`, 'busy');
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/mp4' }));
     a.download = `${name}.mp4`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-    say(`Saved ${a.download} (${(got / 1e6).toFixed(1)} MB) to your downloads.`);
+    say(`saved to downloads — ${a.download} · ${(got / 1e6).toFixed(1)} MB`, 'ok');
   } finally {
     buttons.forEach(b => b.disabled = false);
+    $('progress').hidden = true;
   }
 }
 
-const report = err => say(err instanceof TypeError ? "Couldn't load that. The tweet may be deleted or private, or your connection dropped." : err.message);
+const report = err => say(err instanceof TypeError ? 'not loaded — tweet deleted or private, or connection dropped' : err.message, 'error');
 
 async function run() {
   $('results').replaceChildren();
   const id = tweetId($('link').value);
-  if (!id) return say('Paste a link to a tweet, like https://x.com/user/status/123.');
+  if (!id) return say('not a tweet link — expected https://x.com/user/status/123', 'error');
   const submit = $('form').querySelector('button');
   submit.disabled = true;
-  say('Finding video…');
+  say('finding video', 'busy');
   try {
     const { name, videos } = await findVideos(id);
     const named = videos.map((v, i) => ({ sizes: v, name: videos.length > 1 ? `${name}-${i + 1}` : name }));
-    for (const { sizes, name } of named) {
+    for (const [i, { sizes, name }] of named.entries()) {
+      const panel = Object.assign(document.createElement('section'), { className: 'panel' });
+      const title = Object.assign(document.createElement('h2'), { textContent: `FIG.${i + 2} — VIDEO` });
       const player = Object.assign(document.createElement('video'), { src: sizes.at(-1).url, controls: true, playsInline: true, preload: 'metadata' });
       const row = Object.assign(document.createElement('div'), { className: 'sizes' });
       for (const { url } of sizes) {
-        const b = Object.assign(document.createElement('button'), { textContent: sizeLabel(url) });
+        const b = Object.assign(document.createElement('button'), { textContent: sizeLabel(url), className: url === sizes.at(-1).url ? '' : 'alt' });
         b.setAttribute('aria-label', `Download ${sizeLabel(url)}`);
         b.onclick = () => save(url, name).catch(report);
         row.append(b);
       }
-      $('results').append(player, row);
+      panel.append(title, player, row);
+      $('results').append(panel);
     }
     if (named.length === 1) await save(named[0].sizes.at(-1).url, name);
-    else say(`${named.length} videos found. Pick a size under each one.`);
+    else say(`${named.length} videos found — pick a size under each`, 'ok');
   } catch (err) {
     report(err);
   } finally {
