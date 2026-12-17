@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14532d">
+<title>Tweet Video Saver</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { color-scheme: light dark; --accent: light-dark(#166534, #4ade80); --on-accent: light-dark(#fff, #052e16); --line: light-dark(#c9d1cb, #3b453e); }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 34rem; padding: 2rem 1rem; font: 1rem/1.5 system-ui, sans-serif; background: light-dark(#f7f9f7, #111612); color: light-dark(#17201a, #e7ede8); }
+  h1 { font-size: 1.5rem; margin: 0 0 1.25rem; }
+  label { display: block; margin-bottom: .4rem; }
+  input, button { font: inherit; min-height: 3rem; border-radius: .6rem; padding: .6rem 1rem; width: 100%; }
+  input { border: 1px solid var(--line); background: light-dark(#fff, #1a211c); color: inherit; }
+  button { border: 1px solid var(--accent); background: none; color: var(--accent); font-weight: 600; cursor: pointer; }
+  form button { background: var(--accent); color: var(--on-accent); margin-top: .75rem; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #status { min-height: 1.5rem; margin: 1rem 0; overflow-wrap: anywhere; }
+  video { width: 100%; max-height: 60vh; border-radius: .6rem; background: #000; }
+  .sizes { display: flex; gap: .5rem; margin: .5rem 0 1.5rem; }
+</style>
+</head>
+<body>
+<h1>Tweet Video Saver</h1>
+<form id="form">
+  <label for="link">Twitter / X link</label>
+  <input id="link" inputmode="url" autocomplete="off" placeholder="https://x.com/user/status/123…" required>
+  <button>Download video</button>
+</form>
+<p id="status" role="status"></p>
+<div id="results"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const say = text => { $('status').textContent = text; };
+
+const tweetId = text => text.match(/(?:twitter|x)\.com\/\S+?\/status(?:es)?\/(\d+)/i)?.[1];
+console.assert(tweetId('look https://x.com/a_b/status/123?s=20') === '123');
+console.assert(tweetId('https://mobile.twitter.com/i/web/status/456/video/1') === '456');
+console.assert(tweetId('https://x.com/a_b') === undefined);
+
+// Smallest to largest MP4s, deduplicated by URL.
+const mp4s = video => [...new Map([{ url: video.url, bitrate: 0 }, ...(video.variants ?? [])]
+  .filter(v => /^https:\/\/video\.twimg\.com\/[^?]+\.mp4/.test(v.url))
+  .map(v => [v.url, v])).values()]
+  .sort((a, b) => a.bitrate - b.bitrate);
+console.assert(mp4s({ url: 'https://video.twimg.com/hi.mp4', variants: [
+  { url: 'https://video.twimg.com/hi.mp4', bitrate: 9 }, { url: 'https://video.twimg.com/lo.mp4', bitrate: 1 },
+] }).at(-1).bitrate === 9);
+
+const sizeLabel = url => {
+  const m = url.match(/\/(\d+)x(\d+)\//);
+  return m ? `${Math.min(m[1], m[2])}p` : 'MP4';
+};
+
+async function findVideos(id) {
+  const res = await fetch(`https://api.fxtwitter.com/status/${id}`);
+  const tweet = (await res.json().catch(() => ({}))).tweet;
+  if (!tweet) throw new Error(res.status === 404 || res.status === 401
+    ? 'Tweet not found. It may be deleted or from a private account.'
+    : `Lookup service failed (${res.status}). Try again later.`);
+  const videos = [tweet, tweet.quote].flatMap(t => t?.media?.videos ?? []).map(mp4s).filter(v => v.length);
+  if (!videos.length) throw new Error('That tweet has no video.');
+  return { name: `${tweet.author.screen_name}-${id}`, videos };
+}
+
+// ponytail: holds the whole video in memory; stream to disk if hour-long videos matter.
+async function save(url, name) {
+  const buttons = document.querySelectorAll('button');
+  buttons.forEach(b => b.disabled = true);
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Video server returned ${res.status}.`);
+    const total = +res.headers.get('content-length');
+    const chunks = [];
+    let got = 0;
+    for (const reader = res.body.getReader();;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      say(`Downloading… ${total ? Math.floor(got / total * 100) + '%' : (got / 1e6).toFixed(1) + ' MB'}`);
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/mp4' }));
+    a.download = `${name}.mp4`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    say(`Saved ${a.download} (${(got / 1e6).toFixed(1)} MB) to your downloads.`);
+  } finally {
+    buttons.forEach(b => b.disabled = false);
+  }
+}
+
+const report = err => say(err instanceof TypeError ? "Couldn't load that. The tweet may be deleted or private, or your connection dropped." : err.message);
+
+async function run() {
+  $('results').replaceChildren();
+  const id = tweetId($('link').value);
+  if (!id) return say('Paste a link to a tweet, like https://x.com/user/status/123.');
+  const submit = $('form').querySelector('button');
+  submit.disabled = true;
+  say('Finding video…');
+  try {
+    const { name, videos } = await findVideos(id);
+    const named = videos.map((v, i) => ({ sizes: v, name: videos.length > 1 ? `${name}-${i + 1}` : name }));
+    for (const { sizes, name } of named) {
+      const player = Object.assign(document.createElement('video'), { src: sizes.at(-1).url, controls: true, playsInline: true, preload: 'metadata' });
+      const row = Object.assign(document.createElement('div'), { className: 'sizes' });
+      for (const { url } of sizes) {
+        const b = Object.assign(document.createElement('button'), { textContent: sizeLabel(url) });
+        b.setAttribute('aria-label', `Download ${sizeLabel(url)}`);
+        b.onclick = () => save(url, name).catch(report);
+        row.append(b);
+      }
+      $('results').append(player, row);
+    }
+    if (named.length === 1) await save(named[0].sizes.at(-1).url, name);
+    else say(`${named.length} videos found. Pick a size under each one.`);
+  } catch (err) {
+    report(err);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+$('form').onsubmit = e => { e.preventDefault(); run(); };
+
+// Android share sheet opens the page with the tweet link in one of these.
+const shared = new URLSearchParams(location.search);
+const sharedText = ['url', 'text', 'title'].map(k => shared.get(k)).filter(Boolean).join(' ');
+if (sharedText) {
+  history.replaceState(null, '', location.pathname);
+  $('link').value = sharedText.match(/https?:\/\/\S+\/status\S+/)?.[0] ?? sharedText;
+  run();
+}
+</script>
+</body>
+</html>
